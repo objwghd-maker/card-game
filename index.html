@@ -65,7 +65,16 @@ function toast(t){const x=$('toast');x.textContent=t;x.classList.remove('hide');
 function log(t){logs.unshift(`[รอบ ${round}] ${t}`);if(logs.length>80)logs.length=80}
 function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id).classList.remove('open')}function veilClose(e,id){if(e.target.id===id)closeModal(id)}
 function initFirebase(c){if(!window.firebase)throw Error('โหลด Firebase SDK ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ต');if(!firebase.apps.length)FB=firebase.initializeApp(c);else{FB=firebase.app();if(FB.options.projectId!==c.projectId)throw Error('มีการเชื่อม Firebase อีกโปรเจกต์อยู่ ให้ปิดแล้วเปิดไฟล์ใหม่ก่อนเปลี่ยนโปรเจกต์')}AUTH=firebase.auth();DB=firebase.database();}
-try{const saved=localStorage.getItem('hs_firebase_config');if(saved){$('firebaseJson').value=saved;initFirebase(JSON.parse(saved))}}catch(e){AUTH=null;DB=null}
+const firebaseConfig={
+ apiKey:"AIzaSyBkjPod-kZBD4rLgbseZJtNI-fb3cVZmto",
+ authDomain:"house-siege.firebaseapp.com",
+ databaseURL:"https://house-siege-default-rtdb.asia-southeast1.firebasedatabase.app",
+ projectId:"house-siege",
+ storageBucket:"house-siege.firebasestorage.app",
+ messagingSenderId:"619798385924",
+ appId:"1:619798385924:web:c27ee3cb94af1096d36c51"
+};
+try{initFirebase(firebaseConfig)}catch(e){AUTH=null;DB=null;console.error('Firebase initialization failed:',e);$('authMsg').textContent='เชื่อมต่อ Firebase ไม่สำเร็จ: '+(e.message||'ตรวจสอบอินเทอร์เน็ต')}
 setTimeout(()=>{if(AUTH)AUTH.onAuthStateChanged(async u=>{if(u&&!authUser){try{const snap=await DB.ref('profiles/'+u.uid).once('value');authUser=u;profileName=snap.val()?.username||u.email?.split('@')[0]||'ผู้เล่น';$('welcomeName').textContent=profileName;showScreen('lobbyScreen')}catch(e){$('authMsg').textContent='โหลดบัญชีไม่สำเร็จ: '+e.message}}})},0);
 function pseudoEmail(n){return n.toLowerCase().replace(/[^a-z0-9_]/g,'')+'@housiege-account.com'}
 async function authAction(mode){const n=$('username').value.trim(),pw=$('password').value,msg=$('authMsg');msg.textContent='';if(!/^[A-Za-z0-9_]{3,18}$/.test(n)){msg.textContent='ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษ ตัวเลข หรือ _ ความยาว 3–18 ตัว';return}if(pw.length<6){msg.textContent='รหัสผ่านต้องมีอย่างน้อย 6 ตัว';return}if(!AUTH||!DB){msg.textContent='ระบบบัญชีออนไลน์ยังไม่พร้อมใช้งาน';return}$('loginBtn').disabled=$('registerBtn').disabled=true;try{let credential;if(mode==='register'){credential=await AUTH.createUserWithEmailAndPassword(pseudoEmail(n),pw);await DB.ref('profiles/'+credential.user.uid).set({username:n,createdAt:firebase.database.ServerValue.TIMESTAMP})}else{credential=await AUTH.signInWithEmailAndPassword(pseudoEmail(n),pw)}await enterLobby(credential.user,n)}catch(e){msg.textContent=e.code==='auth/email-already-in-use'?'ชื่อผู้ใช้นี้ถูกใช้แล้ว':e.code==='auth/invalid-credential'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง':e.message||'เข้าสู่ระบบไม่สำเร็จ'}finally{$('loginBtn').disabled=$('registerBtn').disabled=false}}
