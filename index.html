@@ -21,11 +21,19 @@
 <section id="loginScreen" class="screen active">
  <div class="appbar"><div class="brand">ศึกถล่มบ้าน</div></div>
  <div class="authwrap"><div class="authcard">
-  <div class="authlogo">🏠⚔️🃏</div><h1>ศึกถล่มบ้าน</h1><p class="sub">เข้าสู่ระบบเพื่อเล่นและบันทึกบัญชีของคุณ</p>
+  <div class="authlogo">🏠⚔️🃏</div><h1>ศึกถล่มบ้าน</h1><p class="sub">เล่นการ์ดออนไลน์กับผู้เล่นจริง</p>
+  <button class="primary" style="width:100%;min-height:52px" onclick="showScreen('credentialsScreen')">เข้าสู่ระบบ</button>
+ </div></div>
+</section>
+<section id="credentialsScreen" class="screen">
+ <div class="appbar"><div class="brand">ศึกถล่มบ้าน</div><div class="barbuttons"><button class="iconbtn" onclick="showScreen('loginScreen')" title="ย้อนกลับ">←</button></div></div>
+ <div class="authwrap"><div class="authcard">
+  <div class="authlogo">🃏</div><h1>เข้าสู่ระบบ</h1><p class="sub">ใส่ชื่อผู้ใช้และรหัสผ่านที่ต้องการ</p>
   <label class="field"><span>ชื่อผู้ใช้</span><input id="username" maxlength="18" autocomplete="username" placeholder="ชื่อผู้ใช้"></label>
   <label class="field"><span>รหัสผ่าน</span><input id="password" type="password" autocomplete="current-password" placeholder="รหัสผ่าน"></label>
-  <div class="authrow"><button class="primary" id="loginBtn" onclick="authAction('login')">เข้าสู่ระบบ</button><button class="gold" id="registerBtn" onclick="authAction('register')">สมัครบัญชี</button></div>
+  <button class="primary" id="loginBtn" style="width:100%;min-height:48px" onclick="authAction()">เข้าสู่ระบบ</button>
   <div id="authMsg" class="authmsg"></div>
+  <div class="help">หากเป็นชื่อผู้ใช้ใหม่ ระบบจะสร้างบัญชีให้โดยอัตโนมัติ</div>
  </div></div>
 </section>
 <section id="lobbyScreen" class="screen">
@@ -77,7 +85,7 @@ const firebaseConfig={
 try{initFirebase(firebaseConfig)}catch(e){AUTH=null;DB=null;console.error('Firebase initialization failed:',e);$('authMsg').textContent='เชื่อมต่อ Firebase ไม่สำเร็จ: '+(e.message||'ตรวจสอบอินเทอร์เน็ต')}
 setTimeout(()=>{if(AUTH)AUTH.onAuthStateChanged(async u=>{if(u&&!authUser){try{const snap=await DB.ref('profiles/'+u.uid).once('value');authUser=u;profileName=snap.val()?.username||u.email?.split('@')[0]||'ผู้เล่น';$('welcomeName').textContent=profileName;showScreen('lobbyScreen')}catch(e){$('authMsg').textContent='โหลดบัญชีไม่สำเร็จ: '+e.message}}})},0);
 function pseudoEmail(n){return n.toLowerCase().replace(/[^a-z0-9_]/g,'')+'@housiege-account.com'}
-async function authAction(mode){const n=$('username').value.trim(),pw=$('password').value,msg=$('authMsg');msg.textContent='';if(!/^[A-Za-z0-9_]{3,18}$/.test(n)){msg.textContent='ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษ ตัวเลข หรือ _ ความยาว 3–18 ตัว';return}if(pw.length<6){msg.textContent='รหัสผ่านต้องมีอย่างน้อย 6 ตัว';return}if(!AUTH||!DB){msg.textContent='ระบบบัญชีออนไลน์ยังไม่พร้อมใช้งาน';return}$('loginBtn').disabled=$('registerBtn').disabled=true;try{let credential;if(mode==='register'){credential=await AUTH.createUserWithEmailAndPassword(pseudoEmail(n),pw);await DB.ref('profiles/'+credential.user.uid).set({username:n,createdAt:firebase.database.ServerValue.TIMESTAMP})}else{credential=await AUTH.signInWithEmailAndPassword(pseudoEmail(n),pw)}await enterLobby(credential.user,n)}catch(e){msg.textContent=e.code==='auth/email-already-in-use'?'ชื่อผู้ใช้นี้ถูกใช้แล้ว':e.code==='auth/invalid-credential'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง':e.message||'เข้าสู่ระบบไม่สำเร็จ'}finally{$('loginBtn').disabled=$('registerBtn').disabled=false}}
+async function authAction(){const n=$('username').value.trim(),pw=$('password').value,msg=$('authMsg');msg.textContent='';if(!/^[A-Za-z0-9_]{3,18}$/.test(n)){msg.textContent='ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษ ตัวเลข หรือ _ ความยาว 3–18 ตัว';return}if(pw.length<6){msg.textContent='รหัสผ่านต้องมีอย่างน้อย 6 ตัว';return}if(!AUTH||!DB){msg.textContent='ระบบบัญชีออนไลน์ยังไม่พร้อมใช้งาน';return}$('loginBtn').disabled=true;try{let credential;try{credential=await AUTH.signInWithEmailAndPassword(pseudoEmail(n),pw)}catch(signInError){if(signInError.code==='auth/user-not-found'||signInError.code==='auth/invalid-credential'||signInError.code==='auth/invalid-login-credentials'){try{credential=await AUTH.createUserWithEmailAndPassword(pseudoEmail(n),pw);try{await DB.ref('profiles/'+credential.user.uid).set({username:n,createdAt:firebase.database.ServerValue.TIMESTAMP})}catch(profileError){console.warn('Profile save failed; account login continues:',profileError)}}catch(createError){if(createError.code==='auth/email-already-in-use')throw Error('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');throw createError}}else throw signInError}await enterLobby(credential.user,n)}catch(e){msg.textContent=e.code==='auth/email-already-in-use'?'ชื่อผู้ใช้นี้ถูกใช้แล้ว':e.code==='auth/invalid-credential'?'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง':e.message||'เข้าสู่ระบบไม่สำเร็จ'}finally{$('loginBtn').disabled=false}}
 async function enterLobby(user,n){authUser=user;try{const s=await DB.ref('profiles/'+user.uid).once('value');profileName=s.val()?.username||n||'ผู้เล่น'}catch(e){profileName=n||'ผู้เล่น'}$('welcomeName').textContent=profileName;showScreen('lobbyScreen')}
 async function logout(){try{if(queueListener&&onlineRoom?.ref)onlineRoom.ref.off('value',queueListener);if(onlineListener&&onlineRoom?.ref)onlineRoom.ref.off('value',onlineListener);if(onlineRoom?.ref&&$('queueBox').classList.contains('open'))await cancelQueue();if(AUTH)await AUTH.signOut()}catch(e){}onlineListener=null;queueListener=null;onlineRoom=null;authUser=null;profileName='';showScreen('loginScreen')}
 function newPlayer(uid,name,bot=false){const deck=Array.from({length:16},()=>rand(cards.length));return{uid,name,bot,baseHp:100000000,baseMaxHp:100000000,hand:[deck.pop(),deck.pop()],deck,units:[],out:false}}
